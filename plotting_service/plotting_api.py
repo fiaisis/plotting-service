@@ -138,7 +138,12 @@ async def check_live_permissions(request: Request, call_next: typing.Callable[..
         return await call_next(request)
     if request.method == "OPTIONS":
         return await call_next(request)
-    if request.url.path in ("/healthz", "/docs", "/openapi.json"):
+    if request.url.path == "/":
+        # Catch the route to the home page
+        return await call_next(request)
+    if not request.url.path.startswith("/live"):
+        # Only live data is about the run collecting now. Everything else is authorised per experiment by
+        # check_permissions, which already ran; asking about the current run here would refuse past runs.
         return await call_next(request)
 
     logger.info(f"Checking live permissions for {request.url.path}")
@@ -169,9 +174,6 @@ async def check_live_permissions(request: Request, call_next: typing.Callable[..
     file_param = request.query_params.get("file")
     if not file_param:
         logger.warning(f"Request to live app without 'file' param: {request.url}")
-
-        if request.url.path == "/":  # Root of sub-app
-            return await call_next(request)
         return JSONResponse(
             status_code=HTTPStatus.BAD_REQUEST, content={"detail": "Missing 'file' parameter for live check"}
         )

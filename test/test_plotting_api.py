@@ -1,4 +1,5 @@
 import os
+import types
 from collections.abc import Iterator
 from http import HTTPStatus
 from typing import Any
@@ -9,7 +10,7 @@ from fastapi.testclient import TestClient
 from PIL import Image
 
 from plotting_service import plotting_api
-from plotting_service.plotting_api import check_permissions
+from plotting_service.plotting_api import check_live_permissions, check_permissions
 from plotting_service.routers import imat
 from plotting_service.services.image_service import convert_image_to_rgb_array
 
@@ -121,6 +122,65 @@ async def test_check_permissions_token_failed_bad_token():
     assert response.status_code == HTTPStatus.FORBIDDEN
 
     call_next.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_check_live_permissions_ignores_reduced_data():
+    """Reduced data belongs to check_permissions, which authorises the experiment in the request.
+
+    The live check asks which run the instrument is collecting now, so applying it here would refuse
+    every past run - including an autoreduced preview of one.
+    """
+    request = mock.MagicMock()
+    request.url.path = "/imat/volume"
+    request.headers = {"Authorization": f"Bearer {USER_TOKEN}"}
+    request.query_params = {"file": "IMAT/RB123/RB123_image.h5"}
+    call_next = AwaitableNonAsyncMagicMock()
+
+    with mock.patch("plotting_service.plotting_api.get_current_rb_async") as current_rb_mock:
+        await check_live_permissions(request, call_next)
+
+    current_rb_mock.assert_not_called()
+    call_next.assert_called_once_with(request)
+
+
+@pytest.mark.asyncio
+async def test_check_live_permissions_refuses_live_data_from_another_experiment():
+    request = mock.MagicMock()
+    request.url.path = "/live/image"
+    request.headers = {"Authorization": f"Bearer {USER_TOKEN}"}
+    request.query_params = {"file": "IMAT/RB123/RB123_image.h5"}
+    call_next = AwaitableNonAsyncMagicMock()
+    user = types.SimpleNamespace(role="user", username="foo", user_number=1234)
+
+    with (
+        mock.patch("plotting_service.plotting_api.get_user_from_token", return_value=user),
+        mock.patch("plotting_service.plotting_api.get_experiments_for_user", return_value=[123]),
+        mock.patch("plotting_service.plotting_api.get_current_rb_async", mock.AsyncMock(return_value="RB999")),
+    ):
+        response = await check_live_permissions(request, call_next)
+
+    assert response.status_code == HTTPStatus.FORBIDDEN
+    call_next.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_check_live_permissions_allows_live_data_from_the_current_experiment():
+    request = mock.MagicMock()
+    request.url.path = "/live/image"
+    request.headers = {"Authorization": f"Bearer {USER_TOKEN}"}
+    request.query_params = {"file": "IMAT/RB123/RB123_image.h5"}
+    call_next = AwaitableNonAsyncMagicMock()
+    user = types.SimpleNamespace(role="user", username="foo", user_number=1234)
+
+    with (
+        mock.patch("plotting_service.plotting_api.get_user_from_token", return_value=user),
+        mock.patch("plotting_service.plotting_api.get_experiments_for_user", return_value=[999]),
+        mock.patch("plotting_service.plotting_api.get_current_rb_async", mock.AsyncMock(return_value="999")),
+    ):
+        await check_live_permissions(request, call_next)
+
+    call_next.assert_called_once_with(request)
 
 
 def testconvert_image_to_rgb_array_returns_data_and_metadata(tmp_path):
