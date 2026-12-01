@@ -1,5 +1,6 @@
 import shutil
 from collections.abc import Callable
+from http import HTTPStatus
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
@@ -42,6 +43,21 @@ def test_safe_check_filepath(filepath_to_check: Path, result: bool):
     else:
         with pytest.raises(FileNotFoundError):
             safe_check_filepath(filepath_to_check, str(CEPH_DIR))
+
+
+@pytest.mark.parametrize("escape", ["../outside.txt", "a/b/../../../outside.txt", "link.txt"])
+def test_safe_check_filepath_refuses_paths_that_resolve_outside_the_base(escape, tmp_path):
+    """The file that gets opened has to be inside the base, whatever the spelling that named it: `..`
+    segments and symlinks both leave a path that reads as though it were nested."""
+    base = tmp_path / "base"
+    (base / "a" / "b").mkdir(parents=True)
+    (tmp_path / "outside.txt").write_text("elsewhere")
+    (base / "link.txt").symlink_to(tmp_path / "outside.txt")
+
+    with pytest.raises(HTTPException) as exc:
+        safe_check_filepath(base / escape, str(base))
+
+    assert exc.value.status_code == HTTPStatus.FORBIDDEN
 
 
 def test_find_instrument_most_likely_file():
