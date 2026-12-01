@@ -5,7 +5,6 @@ from typing import Any
 from unittest import mock
 
 import pytest
-from fastapi.exceptions import HTTPException
 from fastapi.testclient import TestClient
 from PIL import Image
 
@@ -57,8 +56,9 @@ async def test_check_permissions_api_key_failed():
     request.headers.get("Authorization").split.return_value = [None, "foo"]
     call_next = AwaitableNonAsyncMagicMock()
 
-    with pytest.raises(HTTPException):
-        await check_permissions(request, call_next)
+    response = await check_permissions(request, call_next)
+
+    assert response.status_code == HTTPStatus.FORBIDDEN
 
     call_next.assert_not_called()
 
@@ -90,9 +90,11 @@ async def test_check_permissions_token_user_failed_no_perms():
     request.headers.get("Authorization").split.return_value = [None, USER_TOKEN]
     call_next = AwaitableNonAsyncMagicMock()
 
-    with pytest.raises(HTTPException):
-        await check_permissions(request, call_next)
+    # A refusal is a response, not a raised exception: middleware exceptions are not converted, so raising
+    # here would reach the client as a 500.
+    response = await check_permissions(request, call_next)
 
+    assert response.status_code == HTTPStatus.BAD_REQUEST, "nothing in the request identifies an experiment"
     call_next.assert_not_called()
 
 
@@ -114,8 +116,9 @@ async def test_check_permissions_token_failed_bad_token():
     request.headers.get("Authorization").split.return_value = [None, "bad_token"]
     call_next = AwaitableNonAsyncMagicMock()
 
-    with pytest.raises(HTTPException):
-        await check_permissions(request, call_next)
+    response = await check_permissions(request, call_next)
+
+    assert response.status_code == HTTPStatus.FORBIDDEN
 
     call_next.assert_not_called()
 

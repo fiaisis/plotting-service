@@ -87,7 +87,9 @@ async def check_permissions(request: Request, call_next: typing.Callable[..., ty
 
     auth_header = request.headers.get("Authorization")
     if auth_header is None:
-        raise HTTPException(HTTPStatus.UNAUTHORIZED, "Unauthenticated")
+        # Returned, not raised: middleware exceptions are never converted - the exception middleware
+        # sits inside this one - so raising a refusal reaches the client as a 500. Same as #364.
+        return JSONResponse(status_code=HTTPStatus.UNAUTHORIZED, content={"detail": "Unauthenticated"})
 
     token = auth_header.split(" ")[1]
 
@@ -98,7 +100,7 @@ async def check_permissions(request: Request, call_next: typing.Callable[..., ty
     try:
         user = get_user_from_token(token)
     except AuthError:
-        raise HTTPException(HTTPStatus.FORBIDDEN, detail="Forbidden") from None
+        return JSONResponse(status_code=HTTPStatus.FORBIDDEN, content={"detail": "Forbidden"})
     logger.info("Checking role of user")
     if user.role == "staff":
         # Bypass permission check
@@ -110,17 +112,20 @@ async def check_permissions(request: Request, call_next: typing.Callable[..., ty
         user_number = request.path_params["user_number"]
         if user_number == user.user_number:
             return await call_next(request)
-        raise HTTPException(HTTPStatus.FORBIDDEN, detail="Forbidden")
+        return JSONResponse(status_code=HTTPStatus.FORBIDDEN, content={"detail": "Forbidden"})
 
     # Otherwise handle with experiment number
-    experiment_number = find_experiment_number(request)
+    try:
+        experiment_number = find_experiment_number(request)
+    except HTTPException as exc:
+        return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail})
 
     logger.info("Checking experiments for user")
     allowed_experiments = get_experiments_for_user(user)
     if experiment_number in allowed_experiments:
         return await call_next(request)
 
-    raise HTTPException(HTTPStatus.FORBIDDEN, detail="Forbidden")
+    return JSONResponse(status_code=HTTPStatus.FORBIDDEN, content={"detail": "Forbidden"})
 
 
 @app.middleware("http")
