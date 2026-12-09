@@ -80,7 +80,9 @@ async def check_permissions(request: Request, call_next: typing.Callable[..., ty
         return await call_next(request)
     if request.method == "OPTIONS":
         return await call_next(request)
-    if request.url.path.startswith(("/live", "/healthz", "/docs")):
+    # /openapi.json is the schema /docs fetches to draw itself, so it belongs with the docs paths. It lists
+    # the routes; the data behind every one of them is still checked here.
+    if request.url.path.startswith(("/live", "/healthz", "/docs", "/openapi.json")):
         return await call_next(request)
 
     logger.info(f"Checking permissions for {request.url.path}")

@@ -183,6 +183,41 @@ async def test_check_live_permissions_allows_live_data_from_the_current_experime
     call_next.assert_called_once_with(request)
 
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize("path", ["/healthz", "/docs", "/openapi.json"])
+async def test_check_permissions_allows_paths_with_no_experiment_in_them(path):
+    """Status, docs and the schema the docs page fetches to draw itself: none names an experiment, so
+    there is nothing here for the experiment check to decide, and no data behind them."""
+    request = mock.MagicMock()
+    request.url.path = path
+    request.headers = {}
+    call_next = AwaitableNonAsyncMagicMock()
+
+    await check_permissions(request, call_next)
+
+    call_next.assert_called_once_with(request)
+
+
+def test_openapi_schema_arrives_without_auth(monkeypatch):
+    """Signed out, through the real middleware stack: /docs is exempt, and it cannot render without this."""
+    monkeypatch.setattr(plotting_api, "DEV_MODE", False)
+    client = TestClient(plotting_api.app)
+
+    response = client.get("/openapi.json")
+
+    assert response.status_code == HTTPStatus.OK
+    assert response.json()["paths"]
+
+
+def test_data_routes_refuse_without_auth(monkeypatch):
+    """The exemption above widens what an anonymous request can reach, so the boundary is worth pinning:
+    exempting the schema must not carry a data route with it."""
+    monkeypatch.setattr(plotting_api, "DEV_MODE", False)
+    client = TestClient(plotting_api.app)
+
+    assert client.get("/imat/image", params={"path": "x.tif"}).status_code == HTTPStatus.UNAUTHORIZED
+
+
 def testconvert_image_to_rgb_array_returns_data_and_metadata(tmp_path):
     """Ensure images convert to RGB data without altering size when no
     downsampling occurs."""
