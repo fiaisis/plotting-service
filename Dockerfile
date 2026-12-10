@@ -1,4 +1,6 @@
-FROM python:3.15-slim
+# Held at 3.14 because h5py, which this service imports directly, publishes wheels up to cp314 only: on
+# python:3.15-slim pip compiles it from a tarball, and a -slim image has no compiler and no HDF5 headers.
+FROM python:3.14-slim
 
 WORKDIR /plotting-service
 

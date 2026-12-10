@@ -8,6 +8,7 @@ dependencies = [
     "pydantic==2.14.2",
     "uvicorn==0.54.0",
     "h5grove[fastapi]==4.0.0",
+    "h5py==3.16.0",
     "PyJWT==2.15.1",
     "requests==2.34.2",
     "redis==8.1.0",
@@ -89,7 +90,7 @@ ignore = [
 max-args = 10
 
 [[tool.mypy.overrides]]
-# h5py publishes no type information, and h5grove pulls it in unpinned, so an inline ignore here would
-# go stale the day it does.
+# h5py publishes no type information; an inline ignore would outlive the pin it describes. Pinned here
+# rather than left to arrive through h5grove, because volume_service imports it directly.
 module = ["h5py.*"]
 ignore_missing_imports = true
