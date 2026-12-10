@@ -87,7 +87,9 @@ async def check_permissions(request: Request, call_next: typing.Callable[..., ty
 
     auth_header = request.headers.get("Authorization")
     if auth_header is None:
-        raise HTTPException(HTTPStatus.UNAUTHORIZED, "Unauthenticated")
+        # Returned, not raised: middleware exceptions are never converted - the exception middleware
+        # sits inside this one - so raising a refusal reaches the client as a 500. Same as #364.
+        return JSONResponse(status_code=HTTPStatus.UNAUTHORIZED, content={"detail": "Unauthenticated"})
 
     token = auth_header.split(" ")[1]
 
@@ -98,7 +100,7 @@ async def check_permissions(request: Request, call_next: typing.Callable[..., ty
     try:
         user = get_user_from_token(token)
     except AuthError:
-        raise HTTPException(HTTPStatus.FORBIDDEN, detail="Forbidden") from None
+        return JSONResponse(status_code=HTTPStatus.FORBIDDEN, content={"detail": "Forbidden"})
     logger.info("Checking role of user")
     if user.role == "staff":
         # Bypass permission check
@@ -110,17 +112,20 @@ async def check_permissions(request: Request, call_next: typing.Callable[..., ty
         user_number = request.path_params["user_number"]
         if user_number == user.user_number:
             return await call_next(request)
-        raise HTTPException(HTTPStatus.FORBIDDEN, detail="Forbidden")
+        return JSONResponse(status_code=HTTPStatus.FORBIDDEN, content={"detail": "Forbidden"})
 
     # Otherwise handle with experiment number
-    experiment_number = find_experiment_number(request)
+    try:
+        experiment_number = find_experiment_number(request)
+    except HTTPException as exc:
+        return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail})
 
     logger.info("Checking experiments for user")
     allowed_experiments = get_experiments_for_user(user)
     if experiment_number in allowed_experiments:
         return await call_next(request)
 
-    raise HTTPException(HTTPStatus.FORBIDDEN, detail="Forbidden")
+    return JSONResponse(status_code=HTTPStatus.FORBIDDEN, content={"detail": "Forbidden"})
 
 
 @app.middleware("http")
@@ -133,7 +138,12 @@ async def check_live_permissions(request: Request, call_next: typing.Callable[..
         return await call_next(request)
     if request.method == "OPTIONS":
         return await call_next(request)
-    if request.url.path in ("/healthz", "/docs", "/openapi.json"):
+    if request.url.path == "/":
+        # Catch the route to the home page
+        return await call_next(request)
+    if not request.url.path.startswith("/live"):
+        # Only live data is about the run collecting now. Everything else is authorised per experiment by
+        # check_permissions, which already ran; asking about the current run here would refuse past runs.
         return await call_next(request)
 
     logger.info(f"Checking live permissions for {request.url.path}")
@@ -164,9 +174,6 @@ async def check_live_permissions(request: Request, call_next: typing.Callable[..
     file_param = request.query_params.get("file")
     if not file_param:
         logger.warning(f"Request to live app without 'file' param: {request.url}")
-
-        if request.url.path == "/":  # Root of sub-app
-            return await call_next(request)
         return JSONResponse(
             status_code=HTTPStatus.BAD_REQUEST, content={"detail": "Missing 'file' parameter for live check"}
         )
