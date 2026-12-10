@@ -35,8 +35,8 @@ def safe_check_filepath(filepath: Path, base_path: str) -> None:
     :param base_path: base path to check against
     :return:
     """
-    filepath.resolve(strict=True)
-    if not filepath.is_relative_to(base_path):
+    resolved = filepath.resolve(strict=True)
+    if not resolved.is_relative_to(Path(base_path).resolve()):
         raise HTTPException(status_code=HTTPStatus.FORBIDDEN, detail="Invalid path being accessed.")
 
 

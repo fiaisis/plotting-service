@@ -10,6 +10,7 @@ dependencies = [
     "h5grove[fastapi]==4.0.0",
     "PyJWT==2.15.1",
     "requests==2.34.2",
+    "redis==8.1.0",
     "Pillow==13.0.0"
 ]
 
@@ -86,3 +87,9 @@ ignore = [
 
 [tool.ruff.lint.pylint]
 max-args = 10
+
+[[tool.mypy.overrides]]
+# h5py publishes no type information, and h5grove pulls it in unpinned, so an inline ignore here would
+# go stale the day it does.
+module = ["h5py.*"]
+ignore_missing_imports = true
