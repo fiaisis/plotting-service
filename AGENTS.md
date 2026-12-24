@@ -81,7 +81,7 @@ that data interactively:
 - **PyJWT** + **requests**: JWT validation and calls to `fia-auth`.
 - **Pytest** (+ `pytest-cov`, `pytest-random-order`, `pytest-asyncio`): Testing framework.
 - **Ruff**: Linting and formatting (`line-length = 120`, rules in `pyproject.toml`).
-- **Mypy**: Static type checking (`mypy --strict plotting_service`).
+- **ty**: Static type checking (`ty check plotting_service`).
 - **Docker**: Containerization (`Dockerfile`).
 
 ---
@@ -103,7 +103,7 @@ test/                        Pytest test suite — unit and API tests covering r
 Dockerfile                   Production container image definition
 .github/workflows/           CI workflows: test.yml, formatting-and-linting.yml, build-push.yml, etc.
 pyproject.toml               Single source of truth for package metadata, pinned dependencies, and
-                              ruff/mypy/pytest configuration
+                              ruff/ty/pytest configuration
 ```
 
 ---
@@ -120,7 +120,7 @@ before adding dependencies, changing supported Python versions, or changing lint
 - Ruff (`[tool.ruff]`, `[tool.ruff.lint]`) enforces `line-length = 120` and a comprehensive rule set
   (bandit `S`, bugbear `B`, pathlib `PTH`, type-checking imports `TCH`, FastAPI `FAST`, pylint `PL`,
   etc.). Check `[tool.ruff.lint.ignore]` before "fixing" intentionally ignored rules.
-- CI runs `mypy --strict plotting_service`.
+- CI runs `ty check plotting_service`.
 
 ---
 
@@ -183,7 +183,7 @@ Do not assume any particular machine already has a conda env, kubectl context, o
   conda run -n <env-name> pytest test --random-order --random-order-bucket=global
   conda run -n <env-name> ruff check .
   conda run -n <env-name> ruff format --check .
-  conda run -n <env-name> mypy --strict plotting_service
+  conda run -n <env-name> ty check plotting_service
   ```
 
 ## Kubernetes commands
@@ -235,13 +235,13 @@ titled `<PR title> (#<PR number>)`. This has two practical consequences:
 
 Only run tests, linters, and type checkers when they are **relevant to the files you actually
 changed** — if a change only touches documentation (e.g. `.md` files), skip `pytest`, `ruff`, and
-`mypy`. When you do change Python code, dependency manifests, or configuration, before considering
+`ty`. When you do change Python code, dependency manifests, or configuration, before considering
 the change complete:
 1. **Add or update unit tests** in `test/` for any new or changed behavior.
 2. **Add or update E2E coverage** in `test/test_e2e.py` when the change affects an integration path
    that test already exercises.
 3. **Run the linter and type checker** (`ruff check .`, `ruff format .`,
-   `mypy --strict plotting_service`) and fix everything reported.
+   `ty check plotting_service`) and fix everything reported.
 4. **Run the full test suite with coverage** and confirm coverage has not regressed. Note this repo
    does **not** upload coverage to Codecov in CI (`.github/workflows/test.yml` only produces a local
    `--cov-report=xml`), so compare the terminal summary (use `--cov-report=term-missing`) before and
@@ -255,10 +255,10 @@ the change complete:
    conda run -n <env-name> pytest test --random-order --random-order-bucket=global
    conda run -n <env-name> ruff check .
    conda run -n <env-name> ruff format .
-   conda run -n <env-name> mypy --strict plotting_service
+   conda run -n <env-name> ty check plotting_service
    ```
    Note: the CI workflow (`.github/workflows/formatting-and-linting.yml`) also runs `ruff format .`,
-   `ruff check --fix .`, and `mypy --strict plotting_service` on every non-`main` push and
+   `ruff check --fix .`, and `ty check plotting_service` on every non-`main` push and
    auto-commits any fixes back to the branch as `"Formatting and linting commit"`.
 2. **PR title**: a clear, concise description in normal grammar (e.g. `Update agent guidelines`). Do
    not use `snake_case` for PR titles.
@@ -282,7 +282,7 @@ Dependabot creates PRs grouped as `python-packages`, `action-packages`, and
    `pyproject.toml`, `Dockerfile`, or `.github/workflows/`.
 3. **Validate**:
    - Python/dependency changes: `gh pr checkout <number>`, install updated dependencies
-     (`pip install ".[all]"`), and run tests, ruff, and `mypy --strict plotting_service`.
+     (`pip install ".[all]"`), and run tests, ruff, and `ty check plotting_service`.
    - Docker/Action changes: verify CI checks pass with `gh pr checks <number>`.
 4. **Approve and merge** once validation passes:
    ```shell

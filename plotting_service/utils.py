@@ -5,6 +5,7 @@ import re
 from contextlib import suppress
 from http import HTTPStatus
 from pathlib import Path
+from typing import cast
 
 import websockets
 from fastapi import HTTPException
@@ -173,7 +174,7 @@ async def get_current_rb_async(instrument: str, timeout: float = 5.0) -> str:
                 data = json.loads(msg)
 
                 if data.get("type") == "update" and data.get("pv") == pv:
-                    return data.get("text") or str(data.get("value"))
+                    return cast("str", data.get("text") or str(data.get("value")))
 
         try:
             return await asyncio.wait_for(wait_for_update(), timeout=timeout)

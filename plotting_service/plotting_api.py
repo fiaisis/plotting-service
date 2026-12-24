@@ -8,7 +8,7 @@ from http import HTTPStatus
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
-from h5grove.fastapi_utils import router, settings  # type: ignore
+from h5grove.fastapi_utils import router, settings
 from starlette.middleware.cors import CORSMiddleware
 from starlette.middleware.gzip import GZipMiddleware
 from starlette.requests import Request
@@ -65,7 +65,7 @@ app.add_middleware(GZipMiddleware, minimum_size=1000)
 
 CEPH_DIR = os.environ.get("CEPH_DIR", "/ceph")
 logger.info("Setting ceph directory to %s", CEPH_DIR)
-settings.base_dir = Path(CEPH_DIR).resolve()
+settings.base_dir = str(Path(CEPH_DIR).resolve())
 
 
 @app.middleware("http")
