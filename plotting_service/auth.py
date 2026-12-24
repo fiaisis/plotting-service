@@ -7,7 +7,7 @@ import logging
 import os
 from dataclasses import dataclass
 from http import HTTPStatus
-from typing import Any, Literal
+from typing import Any, Literal, cast
 
 import jwt
 from jwt import PyJWTError
@@ -66,6 +66,5 @@ def get_experiments_for_user(user: User) -> list[int]:
         timeout=30,
     )
     if response.status_code == HTTPStatus.OK:
-        experiment_numbers: list[int] = response.json()
-        return experiment_numbers
+        return cast("list[int]", response.json())
     raise RuntimeError("Could not contact the auth api")
